@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>금융상품 AI 분석기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:       #1A1A1A;
+      --paper:     #fdf6e3;
+      --cream:     #f5edcc;
+      --border:    #8b7355;
+      --line:      #c9b89a;
+      --shadow:    rgba(139, 115, 85, 0.28);
+      --red-pen:   #E74C3C;
+      --score-hi:  #2980B9;
+      --score-mid: #E67E22;
+      --score-lo:  #C0392B;
+      --stamp-recommend: #1A5276;
+      --stamp-neutral:   #D35400;
+      --stamp-bad:       #C0392B;
+      --stamp-unknown:   #7F8C8D;
+    }
+
+    body {
+      background: #ddd5bb;
+      font-family: 'Nanum Myeongjo', 'Malgun Gothic', serif;
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 20px 12px 60px;
+    }
+
+    .page { max-width: 640px; margin: 0 auto; }
+
+    /* ── CORS warning ─────────────────────────────── */
+    #cors-warning {
+      display: none;
+      background: #fff8dc;
+      border: 1.5px solid #c9a227;
+      border-radius: 4px;
+      padding: 14px 18px 14px 14px;
+      margin-bottom: 16px;
+      font-size: 0.84rem;
+      color: #5a4010;
+      line-height: 1.8;
+      position: relative;
+    }
+    #cors-warning.visible { display: block; }
+    #cors-warning strong { font-weight: 700; }
+    #cors-warning code {
+      background: #f5e8c0;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+    }
+    #cors-dismiss {
+      position: absolute;
+      top: 8px; right: 10px;
+      background: none;
+      border: none;
+      font-size: 1.1rem;
+      cursor: pointer;
+      color: #8a6020;
+      line-height: 1;
+    }
+
+    /* ── Input card ───────────────────────────────── */
+    #input-card {
+      background: var(--paper);
+      border: 2px solid var(--border);
+      border-radius: 3px;
+      padding: 36px 30px 32px;
+      box-shadow: 4px 4px 0 var(--shadow), 8px 8px 0 rgba(139,115,85,0.1);
+    }
+
+    .main-title {
+      text-align: center;
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      color: var(--ink);
+      text-shadow: 2px 2px 0 rgba(0,0,0,0.07);
+      margin-bottom: 4px;
+    }
+    .main-sub {
+      text-align: center;
+      font-size: 0.92rem;
+      color: #6a5a3a;
+      letter-spacing: 0.1em;
+      margin-bottom: 26px;
+    }
+    .divider {
+      border: none;
+      border-top: 2px solid var(--border);
+      margin: 18px 0 22px;
+    }
+    .divider.thin { border-top: 1px dashed var(--line); }
+
+    .input-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #7a6a4a;
+      margin-bottom: 8px;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    #product-input {
+      flex: 1;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 3px;
+      background: #fffcf0;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    #product-input:focus {
+      border-color: #4a3a1a;
+      box-shadow: 0 0 0 2px rgba(74,58,26,0.12);
+    }
+    #product-input::placeholder { color: #b0a080; }
+
+    #analyze-btn {
+      padding: 12px 20px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #fff;
+      background: #2C3E50;
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 #1a252f;
+      transition: background 0.15s, transform 0.1s;
+    }
+    #analyze-btn:hover:not(:disabled) { background: #34495e; }
+    #analyze-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #1a252f; }
+    #analyze-btn:disabled { background: #95a5a6; box-shadow: 0 3px 0 #7f8c8d; cursor: not-allowed; }
+
+    .examples {
+      margin-top: 12px;
+      font-size: 0.76rem;
+      color: #9a8a6a;
+      letter-spacing: 0.03em;
+    }
+    .examples span {
+      display: inline-block;
+      margin-right: 8px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      transition: color 0.15s;
+    }
+    .examples span:hover { color: var(--stamp-bad); }
+
+    #input-error {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 12px;
+      background: #fff0f0;
+      border: 1px solid var(--stamp-bad);
+      border-radius: 3px;
+      font-size: 0.82rem;
+      color: var(--stamp-bad);
+    }
+    #input-error.visible { display: block; }
+
+    .disclaimer {
+      margin-top: 20px;
+      font-size: 0.72rem;
+      color: #aaa090;
+      text-align: center;
+      line-height: 1.8;
+      border-top: 1px dashed var(--line);
+      padding-top: 14px;
+    }
+
+    /* ── Loading overlay ──────────────────────────── */
+    #loading-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 18, 8, 0.7);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+    }
+    #loading-overlay.active { display: flex; }
+    .loading-box {
+      background: var(--paper);
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      padding: 38px 52px;
+      text-align: center;
+      box-shadow: 0 10px 48px rgba(0,0,0,0.45);
+      min-width: 260px;
+    }
+    .spinner {
+      width: 46px; height: 46px;
+      border: 4px solid var(--line);
+      border-top-color: var(--red-pen);
+      border-radius: 50%;
+      margin: 0 auto 18px;
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .loading-sub {
+      font-size: 0.8rem;
+      color: #8a7a5a;
+    }
+    #model-status {
+      font-size: 0.72rem;
+      color: #aaa090;
+      margin-top: 10px;
+      min-height: 1.2em;
+      font-style: italic;
+    }
+
+    /* ── Result screen ────────────────────────────── */
+    #result-screen { display: none; }
+    #result-screen.visible { display: block; }
+
+    /* The capturable card */
+    .result-paper {
+      background: var(--paper);
+      border: 2px solid var(--border);
+      border-radius: 3px;
+      box-shadow: 4px 4px 0 var(--shadow), 8px 8px 0 rgba(139,115,85,0.1);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Header */
+    .res-header {
+      background: var(--cream);
+      border-bottom: 2px solid var(--border);
+      padding: 22px 28px 16px;
+      text-align: center;
+    }
+    .res-header-title {
+      font-size: 1.7rem;
+      font-weight: 800;
+      letter-spacing: 0.28em;
+      color: var(--ink);
+    }
+    .res-header-sub {
+      font-size: 0.8rem;
+      color: #7a6a4a;
+      margin-top: 4px;
+      letter-spacing: 0.08em;
+    }
+    .res-header-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #9a8a6a;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+    }
+
+    /* Product info row */
+    .product-row {
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      background: #fffcf4;
+    }
+    .product-type-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      border: 1.5px solid var(--border);
+      border-radius: 2px;
+      padding: 2px 8px;
+      color: #5a4a2a;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .product-name-display {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+    }
+
+    /* Score section */
+    .section-wrap { padding: 0 28px; }
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #7a6a4a;
+      padding: 12px 0 6px;
+      border-bottom: 1.5px solid var(--border);
+      margin-bottom: 0;
+    }
+
+    /* Score rows */
+    .score-rows { padding: 0; }
+    .score-row {
+      display: grid;
+      grid-template-columns: 80px 1fr 48px;
+      gap: 0 10px;
+      align-items: center;
+      padding: 9px 28px;
+      border-bottom: 1px solid var(--line);
+    }
+    .score-row:last-child { border-bottom: none; }
+    .score-row:nth-child(even) { background: rgba(240,232,200,0.3); }
+
+    .sr-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+    .sr-name small {
+      display: block;
+      font-size: 0.62rem;
+      font-weight: 400;
+      color: #9a8a6a;
+      letter-spacing: 0.02em;
+      margin-top: 1px;
+    }
+
+    .sr-bar-area {}
+    .sr-bar-bg {
+      height: 6px;
+      background: #ddd0b8;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .sr-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s cubic-bezier(.25,.8,.25,1);
+      width: 0;
+    }
+    .sr-bar-fill.hi  { background: var(--score-hi); }
+    .sr-bar-fill.mid { background: var(--score-mid); }
+    .sr-bar-fill.lo  { background: var(--score-lo); }
+
+    .sr-comment {
+      font-size: 0.76rem;
+      color: #5a4a2a;
+      line-height: 1.55;
+    }
+
+    .sr-score {
+      text-align: right;
+      font-size: 1.2rem;
+      font-weight: 800;
+      font-family: 'Nanum Myeongjo', serif;
+    }
+    .sr-score.hi  { color: var(--score-hi); }
+    .sr-score.mid { color: var(--score-mid); }
+    .sr-score.lo  { color: var(--score-lo); }
+
+    /* Verdict zone */
+    .verdict-zone {
+      background: var(--cream);
+      border-top: 2px solid var(--border);
+      border-bottom: 2px solid var(--border);
+      padding: 22px 28px 24px;
+      position: relative;
+    }
+
+    /* Stamp */
+    .stamp-container {
+      position: absolute;
+      top: 50%;
+      right: 32px;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .verdict-stamp {
+      display: inline-block;
+      padding: 10px 16px;
+      border: 4px solid var(--stamp-recommend);
+      border-radius: 5px;
+      color: var(--stamp-recommend);
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      opacity: 0;
+      transform: scale(0.5) rotate(-12deg);
+      transition: opacity 0.35s ease, transform 0.4s cubic-bezier(.175,.885,.32,1.275);
+      background: rgba(255,255,255,0.5);
+      user-select: none;
+      white-space: nowrap;
+    }
+    .verdict-stamp.stamp-show {
+      opacity: 0.82;
+      transform: scale(1) rotate(-12deg);
+    }
+    .verdict-stamp.verdict-recommend { border-color: var(--stamp-recommend); color: var(--stamp-recommend); }
+    .verdict-stamp.verdict-neutral    { border-color: var(--stamp-neutral);   color: var(--stamp-neutral);   }
+    .verdict-stamp.verdict-bad        { border-color: var(--stamp-bad);       color: var(--stamp-bad);       }
+    .verdict-stamp.verdict-unknown    { border-color: var(--stamp-unknown);   color: var(--stamp-unknown);   }
+
+    .verdict-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #7a6a4a;
+      margin-bottom: 8px;
+    }
+    .verdict-reason {
+      font-size: 0.9rem;
+      line-height: 1.9;
+      color: #3a2a0a;
+      max-width: calc(100% - 120px);
+    }
+
+    /* Caution + suitable_for */
+    .extra-section { padding: 14px 28px 16px; }
+    .caution-box {
+      background: #fffbe6;
+      border: 1.5px solid #f0c040;
+      border-radius: 3px;
+      padding: 11px 14px;
+      font-size: 0.81rem;
+      color: #5a4010;
+      line-height: 1.7;
+      margin-bottom: 12px;
+    }
+    .caution-box strong {
+      font-weight: 700;
+      margin-right: 4px;
+    }
+    .suitable-for {
+      font-size: 0.82rem;
+      color: #6a5a3a;
+      font-style: italic;
+      line-height: 1.7;
+    }
+    .suitable-for strong {
+      font-style: normal;
+      font-weight: 700;
+      color: #4a3a1a;
+    }
+
+    /* Result footer */
+    .res-footer {
+      border-top: 1px dashed var(--line);
+      padding: 9px 28px 11px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: #b0a080;
+    }
+
+    /* Action buttons */
+    .action-btns {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .action-btns button {
+      flex: 1;
+      padding: 13px;
+      font-family: inherit;
+      font-size: 0.93rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    #save-btn {
+      background: #2C3E50;
+      color: #fff;
+      border: none;
+      box-shadow: 0 3px 0 #1a252f;
+    }
+    #save-btn:hover:not(:disabled) { background: #34495e; }
+    #save-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #1a252f; }
+    #save-btn:disabled { background: #95a5a6; cursor: not-allowed; box-shadow: none; }
+    #retry-btn {
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--border);
+      box-shadow: 0 3px 0 var(--shadow);
+    }
+    #retry-btn:hover { background: var(--cream); }
+    #retry-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+
+    /* Bottom disclaimer */
+    .result-disclaimer {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: #b0a07a;
+      line-height: 1.9;
+    }
+
+    /* Error state */
+    #api-error {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 16px;
+      background: #fff0f0;
+      border: 1.5px solid var(--stamp-bad);
+      border-radius: 3px;
+      font-size: 0.83rem;
+      color: var(--stamp-bad);
+      line-height: 1.7;
+      white-space: pre-line;
+    }
+    #api-error.visible { display: block; }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      .main-title { font-size: 1.75rem; }
+      #input-card { padding: 26px 18px 24px; }
+      .score-row { grid-template-columns: 66px 1fr 40px; padding: 9px 18px; }
+      .section-wrap { padding: 0 18px; }
+      .section-label { padding: 10px 0 5px; }
+      .product-row { padding: 12px 18px; }
+      .verdict-zone { padding: 18px 18px 20px; }
+      .verdict-reason { max-width: calc(100% - 100px); font-size: 0.84rem; }
+      .verdict-stamp { font-size: 1.1rem; right: 16px; padding: 8px 10px; }
+      .extra-section { padding: 12px 18px 14px; }
+      .res-header { padding: 18px 18px 14px; }
+      .res-header-title { font-size: 1.35rem; letter-spacing: 0.2em; }
+      .res-footer { padding: 8px 18px 10px; }
+      .action-btns { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- CORS warning -->
+  <div id="cors-warning">
+    <button id="cors-dismiss" title="닫기" aria-label="경고 닫기">&#x2715;</button>
+    <strong>⚠ file:// 프로토콜에서는 API 호출이 차단됩니다.</strong><br />
+    <code>python -m http.server 8080</code> 으로 서버를 실행한 후
+    <code>http://localhost:8080</code> 에서 열어주세요.
+  </div>
+
+  <!-- ── Input card ──────────────────────────────── -->
+  <div id="input-card">
+    <h1 class="main-title">금융상품 AI 분석기</h1>
+    <p class="main-sub">ETF · 펀드 · 주식 종목 AI 분석 &amp; 추천 판정</p>
+    <hr class="divider" />
+
+    <label class="input-label" for="product-input">▣ 상품명 입력</label>
+    <div class="input-row">
+      <input
+        type="text"
+        id="product-input"
+        placeholder="예: KODEX 200, 삼성전자, 미래에셋 글로벌 혁신 펀드"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="120"
+      />
+      <button id="analyze-btn">분석하기</button>
+    </div>
+
+    <p class="examples">
+      예시:
+      <span data-val="KODEX 200">KODEX 200</span>
+      <span data-val="삼성전자">삼성전자</span>
+      <span data-val="KODEX 레버리지">KODEX 레버리지</span>
+      <span data-val="미래에셋 글로벌 혁신 펀드">미래에셋 글로벌 혁신 펀드</span>
+    </p>
+
+    <div id="input-error" role="alert"></div>
+    <div id="api-error" role="alert"></div>
+
+    <p class="disclaimer">
+      ※ 본 분석은 AI가 생성한 참고 정보이며, 실제 투자 권유가 아닙니다.<br />
+      투자 결정은 본인의 판단과 책임하에 이루어져야 합니다.
+    </p>
+  </div>
+
+  <!-- ── Result screen ───────────────────────────── -->
+  <div id="result-screen">
+
+    <div class="result-paper" id="result-capture">
+
+      <!-- Header -->
+      <div class="res-header">
+        <div class="res-header-title">금 융 상 품 분 석 서</div>
+        <div class="res-header-sub">AI 투자 적합성 분석 결과</div>
+        <div class="res-header-meta">
+          <span id="res-date"></span>
+          <span>금융상품 AI 분석기</span>
+        </div>
+      </div>
+
+      <!-- Product info -->
+      <div class="product-row">
+        <span class="product-type-badge" id="res-type">—</span>
+        <span class="product-name-display" id="res-name"></span>
+      </div>
+
+      <!-- Scores -->
+      <div class="section-wrap">
+        <p class="section-label">▣ 항목별 분석 결과</p>
+      </div>
+      <div class="score-rows" id="score-rows"></div>
+
+      <!-- Verdict zone -->
+      <div class="verdict-zone">
+        <div class="verdict-label">▣ 최종 판정</div>
+        <div class="verdict-reason" id="res-verdict-reason"></div>
+        <div class="stamp-container">
+          <div class="verdict-stamp" id="verdict-stamp"></div>
+        </div>
+      </div>
+
+      <!-- Caution + suitable_for -->
+      <div class="extra-section" id="extra-section">
+        <div class="caution-box" id="caution-box" style="display:none"></div>
+        <div class="suitable-for" id="suitable-for"></div>
+      </div>
+
+      <!-- Footer -->
+      <div class="res-footer">
+        <span>본 문서는 AI 추정에 의한 참고 자료입니다</span>
+        <span id="res-footer-date"></span>
+      </div>
+
+    </div><!-- /.result-paper -->
+
+    <div class="action-btns">
+      <button id="save-btn">결과 저장 (PNG)</button>
+      <button id="retry-btn">다시 분석하기</button>
+    </div>
+
+    <p class="result-disclaimer">
+      ※ 본 분석은 AI 추정이며 실제 투자 권유가 아닙니다.<br />
+      투자 결정은 본인의 판단과 책임하에 이루어져야 합니다.
+    </p>
+  </div><!-- /#result-screen -->
+
+</div><!-- /.page -->
+
+<!-- Loading overlay -->
+<div id="loading-overlay" role="status" aria-live="polite">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div class="loading-title">분석 중...</div>
+    <div class="loading-sub">AI가 상품을 분석하고 있습니다</div>
+    <div id="model-status"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════════════════ */
+const OPENROUTER_API_KEY = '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';
+
+const MODELS = [
+  { id: 'openai/gpt-oss-20b:free',                   maxTokens: 1500, timeout: 60000, label: 'GPT OSS 20B (무료)' },
+  { id: 'moonshotai/kimi-k2.6:free',                 maxTokens: 1500, timeout: 60000, label: 'Kimi K2.6 (무료)' },
+  { id: 'openai/gpt-oss-120b:free',                  maxTokens: 1500, timeout: 60000, label: 'GPT OSS 120B (무료)' },
+  { id: 'z-ai/glm-4.5-air:free',                     maxTokens: 1500, timeout: 60000, label: 'GLM 4.5 Air (무료)' },
+  { id: 'nvidia/nemotron-3-super-120b-a12b:free',    maxTokens: 1500, timeout: 90000, label: 'Nemotron Super 120B (무료)' },
+  {
+    id: 'anthropic/claude-haiku-4.5',
+    maxTokens: 1500,
+    timeout: 60000,
+    label: 'Claude Haiku 4.5',
+    provider: { order: ['Anthropic'], allow_fallbacks: false }
+  }
+];
+
+const SYSTEM_PROMPT = `당신은 대한민국 금융상품 분석 전문가입니다.
+사용자가 금융상품명(ETF, 펀드, 주식 종목 등)을 입력하면,
+해당 상품을 다섯 가지 기준으로 분석하고 최종 판정을 내립니다.
+
+[분석 기준]
+1. 수익성 (Profitability): 과거 수익률, 배당 여부, 수익 안정성
+2. 위험성 (Risk): 변동성, 최대 낙폭, 집중 위험, 레버리지 여부
+3. 유동성 (Liquidity): 거래량, 매매 용이성, 상장 여부
+4. 시장 전망 (Market Outlook): 해당 자산군·섹터의 중기 전망
+5. 총평 (Overall): 위 네 항목을 종합한 투자 적합성 평가
+
+[판정 기준]
+- 추천: 안정성·수익성·유동성 종합 점수 평균 75점 이상, 특별한 리스크 없음
+- 중도: 장단점 혼재, 투자자 성향에 따라 고려 가능 (평균 50-74점)
+- 비추천: 주요 위험 요소 존재, 높은 변동성 또는 구조적 문제 (평균 49점 이하)
+
+[응답 형식 — 반드시 아래 JSON만 반환, 추가 텍스트 금지]
+
+{
+  "product_name": "분석 대상 상품명 (정제된 공식명)",
+  "product_type": "ETF|펀드|주식|기타",
+  "verdict": "추천|중도|비추천",
+  "verdict_reason": "판정 이유 1-2문장 요약",
+  "scores": {
+    "profitability": {
+      "score": 0~100 사이 정수,
+      "comment": "수익성 관련 2-3문장 한국어 분석"
+    },
+    "risk": {
+      "score": 0~100 사이 정수,
+      "comment": "위험성 관련 2-3문장 한국어 분석 (점수 낮을수록 위험)"
+    },
+    "liquidity": {
+      "score": 0~100 사이 정수,
+      "comment": "유동성 관련 2-3문장 한국어 분석"
+    },
+    "market_outlook": {
+      "score": 0~100 사이 정수,
+      "comment": "시장전망 관련 2-3문장 한국어 분석"
+    },
+    "overall": {
+      "score": 0~100 사이 정수,
+      "comment": "총평 2-4문장 한국어 분석"
+    }
+  },
+  "caution": "투자 시 특별히 주의할 점 1-2문장 (없으면 null)",
+  "suitable_for": "이 상품에 적합한 투자자 유형 1문장"
+}
+
+[주의사항]
+- 반드시 위 JSON 형식만 반환합니다. JSON 앞뒤로 어떤 텍스트도 추가하지 않습니다.
+- 마크다운 코드블록(\`\`\`)을 사용하지 않습니다.
+- 알 수 없는 상품명이나 실존하지 않는 상품의 경우, verdict를 "분석불가"로 설정하고 scores 모든 항목 score를 0으로, comment를 "해당 상품을 찾을 수 없습니다"로 반환합니다.
+- 위험성(risk) 점수는 역방향입니다: 점수가 높을수록 안전한 상품입니다.
+- 모든 분석은 2025년까지의 공개 정보를 기반으로 하며, 실시간 시세 데이터가 아닙니다.
+- 분석 결과는 AI의 추정이며 실제 투자 권유가 아닙니다.`;
+
+/* ═══════════════════════════════════════════════════════
+   SCORE CATEGORY META
+═══════════════════════════════════════════════════════ */
+const SCORE_CATEGORIES = [
+  { key: 'profitability',  label: '수익성', sub: 'Profitability' },
+  { key: 'risk',           label: '위험성', sub: 'Risk (높을수록 안전)' },
+  { key: 'liquidity',      label: '유동성', sub: 'Liquidity' },
+  { key: 'market_outlook', label: '시장전망', sub: 'Market Outlook' },
+  { key: 'overall',        label: '총평',   sub: 'Overall' }
+];
+
+/* ═══════════════════════════════════════════════════════
+   DOM REFS
+═══════════════════════════════════════════════════════ */
+const corsWarning     = document.getElementById('cors-warning');
+const corsDismiss     = document.getElementById('cors-dismiss');
+const productInput    = document.getElementById('product-input');
+const analyzeBtn      = document.getElementById('analyze-btn');
+const inputError      = document.getElementById('input-error');
+const apiError        = document.getElementById('api-error');
+const loadingOverlay  = document.getElementById('loading-overlay');
+const modelStatus     = document.getElementById('model-status');
+const inputCard       = document.getElementById('input-card');
+const resultScreen    = document.getElementById('result-screen');
+
+/* ═══════════════════════════════════════════════════════
+   CORS WARNING
+═══════════════════════════════════════════════════════ */
+if (location.protocol === 'file:') {
+  corsWarning.classList.add('visible');
+}
+corsDismiss.addEventListener('click', () => corsWarning.classList.remove('visible'));
+
+/* ═══════════════════════════════════════════════════════
+   EXAMPLE CHIPS
+═══════════════════════════════════════════════════════ */
+document.querySelectorAll('.examples span').forEach(el => {
+  el.addEventListener('click', () => {
+    productInput.value = el.dataset.val;
+    productInput.focus();
+    clearInputError();
+  });
+});
+
+/* ═══════════════════════════════════════════════════════
+   INPUT HANDLING
+═══════════════════════════════════════════════════════ */
+productInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') startAnalysis();
+});
+analyzeBtn.addEventListener('click', startAnalysis);
+
+function clearInputError() {
+  inputError.textContent = '';
+  inputError.classList.remove('visible');
+}
+function clearApiError() {
+  apiError.textContent = '';
+  apiError.classList.remove('visible');
+}
+function showInputError(msg) {
+  inputError.textContent = msg;
+  inputError.classList.add('visible');
+}
+function showApiError(msg) {
+  apiError.textContent = msg;
+  apiError.classList.add('visible');
+}
+
+/* ═══════════════════════════════════════════════════════
+   ANALYSIS FLOW
+═══════════════════════════════════════════════════════ */
+async function startAnalysis() {
+  const raw = productInput.value;
+  const productName = raw.trim();
+
+  clearInputError();
+  clearApiError();
+
+  if (!productName) {
+    showInputError('상품명을 입력해주세요.');
+    productInput.focus();
+    return;
+  }
+
+  showLoading(true);
+  analyzeBtn.disabled = true;
+
+  const failLog = [];
+  for (let i = 0; i < MODELS.length; i++) {
+    const model = MODELS[i];
+    setModelStatus(`시도 중: ${model.label} (${i + 1}/${MODELS.length})`);
+    try {
+      const rawContent = await callModel(model, productName);
+      const data = parseJSON(rawContent);
+      if (!data) throw new Error('JSON 파싱 실패');
+      showLoading(false);
+      analyzeBtn.disabled = false;
+      renderResult(data, productName);
+      return;
+    } catch (err) {
+      const reason = categorizeError(err);
+      console.warn(`[${model.label}] 실패 (${reason}):`, err.message);
+      failLog.push(`• ${model.label}: ${reason}`);
+      setModelStatus(`${model.label} 실패 (${reason}), 다음 모델 시도 중...`);
+      await sleep(350);
+    }
+  }
+
+  showLoading(false);
+  analyzeBtn.disabled = false;
+  showApiError(
+    `모든 모델 호출에 실패하였습니다. 잠시 후 다시 시도해주세요.\n\n` +
+    failLog.join('\n')
+  );
+}
+
+function categorizeError(err) {
+  const msg = err.message || '';
+  if (msg.includes('429') || msg.includes('rate limit')) return '요청 한도 초과';
+  if (msg.includes('404')) return '모델 없음';
+  if (msg.includes('401') || msg.includes('403')) return 'API 키 오류';
+  if (msg.includes('4'))  return '요청 오류';
+  if (msg.includes('5'))  return '서버 오류';
+  if (msg.includes('timeout') || msg.includes('시간 초과') || msg.includes('abort')) return '시간 초과';
+  if (msg.includes('Empty') || msg.includes('content')) return '빈 응답';
+  if (msg.includes('파싱')) return '파싱 오류';
+  return '연결 실패';
+}
+
+/* ═══════════════════════════════════════════════════════
+   API CALL
+═══════════════════════════════════════════════════════ */
+async function callModel(model, productName) {
+  const body = {
+    model: model.id,
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user',   content: `다음 금융상품을 분석해주세요: ${productName}` }
+    ],
+    temperature: 0.3,
+    max_tokens: model.maxTokens
+  };
+  if (model.provider) body.provider = model.provider;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), model.timeout || 60000);
+
+  try {
+    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:8080',
+        'X-Title': 'Financial Product Analyzer'
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+    }
+
+    const data = await resp.json();
+    const msg = data.choices?.[0]?.message;
+    const content = msg?.content || msg?.reasoning || '';
+    if (!content || content.trim().length < 5) throw new Error('Empty response content');
+    return content;
+  } catch (e) {
+    clearTimeout(timer);
+    throw e;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   JSON PARSING
+═══════════════════════════════════════════════════════ */
+function parseJSON(raw) {
+  // strip <think>...</think>
+  raw = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  // strip markdown code fences
+  raw = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  // try direct parse
+  try { return JSON.parse(raw); } catch (e) {}
+  // extract first {...} block
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
+  return null;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER RESULT
+═══════════════════════════════════════════════════════ */
+function renderResult(data, inputProductName) {
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일`;
+
+  // Header meta
+  document.getElementById('res-date').textContent = dateStr;
+  document.getElementById('res-footer-date').textContent = `분석일: ${dateStr}`;
+
+  // Product info
+  const displayName = data.product_name || inputProductName;
+  const productType = data.product_type || '기타';
+  // Use textContent for safety (no innerHTML for AI-returned strings)
+  document.getElementById('res-name').textContent = displayName;
+  document.getElementById('res-type').textContent = productType;
+
+  // Score rows
+  const scoreRowsEl = document.getElementById('score-rows');
+  scoreRowsEl.innerHTML = '';
+
+  const scores = data.scores || {};
+  SCORE_CATEGORIES.forEach(cat => {
+    const item = scores[cat.key] || { score: 0, comment: '' };
+    const score = Math.max(0, Math.min(100, parseInt(item.score, 10) || 0));
+
+    const row = document.createElement('div');
+    row.className = 'score-row';
+
+    // Name cell
+    const nameCell = document.createElement('div');
+    nameCell.className = 'sr-name';
+    nameCell.textContent = cat.label;
+    const subSpan = document.createElement('small');
+    subSpan.textContent = cat.sub;
+    nameCell.appendChild(subSpan);
+
+    // Bar + comment cell
+    const barArea = document.createElement('div');
+    barArea.className = 'sr-bar-area';
+
+    const barBg = document.createElement('div');
+    barBg.className = 'sr-bar-bg';
+    const barFill = document.createElement('div');
+    barFill.className = 'sr-bar-fill ' + scoreClass(score);
+    barFill.style.width = '0';
+    barBg.appendChild(barFill);
+
+    const commentEl = document.createElement('div');
+    commentEl.className = 'sr-comment';
+    commentEl.textContent = item.comment || '';
+
+    barArea.appendChild(barBg);
+    barArea.appendChild(commentEl);
+
+    // Score number cell
+    const scoreCell = document.createElement('div');
+    scoreCell.className = 'sr-score ' + scoreClass(score);
+    scoreCell.textContent = score;
+
+    row.appendChild(nameCell);
+    row.appendChild(barArea);
+    row.appendChild(scoreCell);
+    scoreRowsEl.appendChild(row);
+
+    // Animate bar after brief delay
+    setTimeout(() => {
+      barFill.style.width = score + '%';
+    }, 120);
+  });
+
+  // Verdict
+  const verdict = data.verdict || '분석불가';
+  const verdictReason = data.verdict_reason || '';
+
+  const stampEl = document.getElementById('verdict-stamp');
+  stampEl.textContent = verdictText(verdict);
+  stampEl.className = 'verdict-stamp ' + verdictClass(verdict);
+
+  const verdictReasonEl = document.getElementById('res-verdict-reason');
+  verdictReasonEl.textContent = verdictReason;
+
+  // Caution
+  const cautionBox = document.getElementById('caution-box');
+  if (data.caution && data.caution !== 'null') {
+    cautionBox.style.display = '';
+    // Use safe DOM construction
+    const strong = document.createElement('strong');
+    strong.textContent = '⚠ 주의:';
+    cautionBox.innerHTML = '';
+    cautionBox.appendChild(strong);
+    cautionBox.appendChild(document.createTextNode(' ' + data.caution));
+  } else {
+    cautionBox.style.display = 'none';
+    cautionBox.innerHTML = '';
+  }
+
+  // Suitable for
+  const suitableEl = document.getElementById('suitable-for');
+  if (data.suitable_for) {
+    suitableEl.innerHTML = '';
+    const strong = document.createElement('strong');
+    strong.textContent = '적합 투자자: ';
+    suitableEl.appendChild(strong);
+    suitableEl.appendChild(document.createTextNode(data.suitable_for));
+  } else {
+    suitableEl.textContent = '';
+  }
+
+  // Show result
+  inputCard.style.display = 'none';
+  resultScreen.classList.add('visible');
+
+  // Stamp animation
+  setTimeout(() => stampEl.classList.add('stamp-show'), 750);
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function scoreClass(score) {
+  if (score >= 75) return 'hi';
+  if (score >= 50) return 'mid';
+  return 'lo';
+}
+
+function verdictClass(verdict) {
+  if (verdict === '추천')    return 'verdict-recommend';
+  if (verdict === '중도')    return 'verdict-neutral';
+  if (verdict === '비추천')  return 'verdict-bad';
+  return 'verdict-unknown';
+}
+
+function verdictText(verdict) {
+  if (verdict === '추천')   return '추천';
+  if (verdict === '중도')   return '중도';
+  if (verdict === '비추천') return '비추천';
+  return '분석불가';
+}
+
+/* ═══════════════════════════════════════════════════════
+   ACTION BUTTONS
+═══════════════════════════════════════════════════════ */
+document.getElementById('retry-btn').addEventListener('click', () => {
+  resultScreen.classList.remove('visible');
+  inputCard.style.display = '';
+
+  // Reset stamp
+  const stampEl = document.getElementById('verdict-stamp');
+  stampEl.className = 'verdict-stamp';
+  stampEl.textContent = '';
+
+  // Clear score rows
+  document.getElementById('score-rows').innerHTML = '';
+
+  clearInputError();
+  clearApiError();
+  productInput.focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+document.getElementById('save-btn').addEventListener('click', async () => {
+  if (typeof html2canvas !== 'function') {
+    alert('이미지 저장 라이브러리를 불러오지 못했습니다.\n인터넷 연결을 확인하고 페이지를 새로고침해주세요.');
+    return;
+  }
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.textContent = '저장 중...';
+  try {
+    const canvas = await html2canvas(document.getElementById('result-capture'), {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#fdf6e3'
+    });
+    const link = document.createElement('a');
+    const now = new Date();
+    const fname = `financial_analysis_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.png`;
+    link.download = fname;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch (err) {
+    alert('저장 중 오류가 발생했습니다: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '결과 저장 (PNG)';
+  }
+});
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════ */
+function showLoading(on) {
+  if (on) loadingOverlay.classList.add('active');
+  else    loadingOverlay.classList.remove('active');
+}
+
+function setModelStatus(msg) {
+  modelStatus.textContent = msg;
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+</script>
+</body>
+</html>
